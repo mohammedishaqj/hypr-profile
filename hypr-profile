@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# hypr-profile: Instant Hyprland performance & appearance profile switcher
+
+usage() {
+  cat << 'EOF'
+hypr-profile — Instant Hyprland mode switcher
+
+Usage:
+  hypr-profile <mode>
+
+Modes:
+  work      Crisp blur, 100% opaque windows, smooth animations
+  gaming    Zero blur, zero shadows, zero animations (max FPS)
+  battery   Disables blur, shadows, and animations to save power
+  minimal   Clean distraction-free mode (no shadows, subtle blur)
+  status    Show current Hyprland decoration & animation state
+  help      Show this help message
+EOF
+}
+
+require_hyprctl() {
+  if ! command -v hyprctl >/dev/null 2>&1; then
+    echo "Error: hyprctl not found. Are you running Hyprland?" >&2
+    exit 1
+  fi
+}
+
+apply_work() {
+  hyprctl --batch "\
+    keyword decoration:blur:enabled 1; \
+    keyword decoration:blur:passes 3; \
+    keyword decoration:shadow:enabled 1; \
+    keyword animations:enabled 1; \
+    keyword decoration:active_opacity 1.0; \
+    keyword decoration:inactive_opacity 1.0" >/dev/null
+  echo "Switched to [work] profile."
+}
+
+apply_gaming() {
+  hyprctl --batch "\
+    keyword decoration:blur:enabled 0; \
+    keyword decoration:shadow:enabled 0; \
+    keyword animations:enabled 0; \
+    keyword decoration:active_opacity 1.0; \
+    keyword decoration:inactive_opacity 1.0" >/dev/null
+  echo "Switched to [gaming] profile (max FPS)."
+}
+
+apply_battery() {
+  hyprctl --batch "\
+    keyword decoration:blur:enabled 0; \
+    keyword decoration:shadow:enabled 0; \
+    keyword animations:enabled 0; \
+    keyword misc:vfr 1" >/dev/null
+  echo "Switched to [battery] profile (power saver)."
+}
+
+apply_minimal() {
+  hyprctl --batch "\
+    keyword decoration:blur:enabled 1; \
+    keyword decoration:blur:passes 1; \
+    keyword decoration:shadow:enabled 0; \
+    keyword animations:enabled 1" >/dev/null
+  echo "Switched to [minimal] profile."
+}
+
+show_status() {
+  echo "Current Hyprland state:"
+  echo "  blur:       $(hyprctl getoption decoration:blur:enabled -j | grep -o '"int": [0-9]*' | awk '{print $2}')"
+  echo "  shadow:     $(hyprctl getoption decoration:shadow:enabled -j | grep -o '"int": [0-9]*' | awk '{print $2}')"
+  echo "  animations: $(hyprctl getoption animations:enabled -j | grep -o '"int": [0-9]*' | awk '{print $2}')"
+}
+
+main() {
+  local mode="${1:-help}"
+  case "$mode" in
+    work)    require_hyprctl; apply_work ;;
+    gaming)  require_hyprctl; apply_gaming ;;
+    battery) require_hyprctl; apply_battery ;;
+    minimal) require_hyprctl; apply_minimal ;;
+    status)  require_hyprctl; show_status ;;
+    help|-h|--help) usage ;;
+    *)
+      echo "Unknown mode: $mode" >&2
+      usage
+      exit 1
+      ;;
+  esac
+}
+
+main "$@"
